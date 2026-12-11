@@ -45,7 +45,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
 
     private fun showCyanCursor(x: Float, y: Float) {
         handler.post {
-            val wm = windowManager ?: return@post
+            val wm = windowManager ?: return@postDelayed
             if (cursorView == null) {
                 cursorView = CyanCursorOverlayView(this)
                 val params = WindowManager.LayoutParams(
@@ -63,7 +63,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
                 }
                 runCatching { wm.addView(cursorView, params) }
             } else {
-                val lp = cursorView?.layoutParams as? WindowManager.LayoutParams ?: return@post
+                val lp = cursorView?.layoutParams as? WindowManager.LayoutParams ?: return@postDelayed
                 lp.x = (x - 28).toInt()
                 lp.y = (y - 28).toInt()
                 runCatching { wm.updateViewLayout(cursorView, lp) }
@@ -77,7 +77,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
 
     private fun removeCyanCursor() {
         handler.post {
-            val view = cursorView ?: return@post
+            val view = cursorView ?: return@postDelayed
             runCatching { windowManager?.removeViewImmediate(view) }
             cursorView = null
         }
@@ -115,7 +115,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
         startActivity(launch)
 
         handler.postDelayed({
-            val root = rootInActiveWindow ?: return@post
+            val root = rootInActiveWindow ?: return@postDelayed
             val searchNode = findNodeByIdsOrDesc(
                 root,
                 listOf("com.whatsapp:id/menuitem_search", "com.whatsapp:id/search_icon", "Search")
@@ -127,7 +127,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
                 searchNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
             handler.postDelayed({
-                val activeRoot = rootInActiveWindow ?: return@post
+                val activeRoot = rootInActiveWindow ?: return@postDelayed
                 val editNode = findEditableSafeNode(activeRoot)
                 if (editNode != null) {
                     val rect = android.graphics.Rect()
