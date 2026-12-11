@@ -45,7 +45,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
 
     private fun showCyanCursor(x: Float, y: Float) {
         handler.post {
-            val wm = windowManager ?: return@postDelayed
+            val wm = windowManager ?: return@post
             if (cursorView == null) {
                 cursorView = CyanCursorOverlayView(this)
                 val params = WindowManager.LayoutParams(
@@ -63,7 +63,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
                 }
                 runCatching { wm.addView(cursorView, params) }
             } else {
-                val lp = cursorView?.layoutParams as? WindowManager.LayoutParams ?: return@postDelayed
+                val lp = cursorView?.layoutParams as? WindowManager.LayoutParams ?: return@post
                 lp.x = (x - 28).toInt()
                 lp.y = (y - 28).toInt()
                 runCatching { wm.updateViewLayout(cursorView, lp) }
@@ -77,7 +77,7 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
 
     private fun removeCyanCursor() {
         handler.post {
-            val view = cursorView ?: return@postDelayed
+            val view = cursorView ?: return@post
             runCatching { windowManager?.removeViewImmediate(view) }
             cursorView = null
         }
