@@ -508,9 +508,10 @@ class BrainAgent(
                             steps.add("$x - $r = ${x - r}")
                             x -= r
                         }
-                        else -> return@parseExpression x
+                        else -> break
                     }
                 }
+                x
             }
             nextChar()
             val result = parseExpression()
