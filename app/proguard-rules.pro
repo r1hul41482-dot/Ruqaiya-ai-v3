@@ -1,0 +1,4 @@
+-keepattributes *Annotation*
+-keep class com.devil.ruqaiya.** { *; }
+-dontwarn okhttp3.**
+-dontwarn retrofit2.**

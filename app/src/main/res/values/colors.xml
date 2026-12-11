@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ruqaiya_bg_dark">#0B0814</color>
+    <color name="ruqaiya_surface">#161126</color>
+    <color name="ruqaiya_purple">#8B5CF6</color>
+    <color name="ruqaiya_purple_deep">#5B21B6</color>
+    <color name="ruqaiya_gold">#F59E0B</color>
+    <color name="ruqaiya_gold_soft">#FBBF24</color>
+    <color name="ruqaiya_cyan">#22D3EE</color>
+    <color name="ruqaiya_text_primary">#F8FAFC</color>
+    <color name="ruqaiya_text_muted">#A7A3B8</color>
+</resources>

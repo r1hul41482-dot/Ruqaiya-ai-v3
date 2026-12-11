@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RuqaiyaPro" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:statusBarColor">@color/ruqaiya_bg_dark</item>
+        <item name="android:navigationBarColor">@color/ruqaiya_bg_dark</item>
+        <item name="android:windowBackground">@color/ruqaiya_bg_dark</item>
+        <item name="colorPrimary">@color/ruqaiya_purple</item>
+        <item name="colorSecondary">@color/ruqaiya_gold</item>
+    </style>
+</resources>

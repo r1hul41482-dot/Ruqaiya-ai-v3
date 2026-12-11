@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ruqaiya Pro</string>
+    <string name="accessibility_service_label">Ruqaiya Phone Control</string>
+    <string name="accessibility_service_description">Helps Boss Rubel open apps, search contacts, tap, type, or scroll ONLY on explicit voice/chat command. Passwords are never captured.</string>
+</resources>
