@@ -637,23 +637,46 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
     }
 
     fun callContactByName(nameOrNumber: String) {
-        viewModelScope.launch {
-            loadDeviceContacts(nameOrNumber)
-            val phone = _contactsList.value.firstOrNull {
-                it.name.contains(nameOrNumber, ignoreCase = true)
-            }?.phone ?: nameOrNumber.filter { it.isDigit() || it == '+' }
-
-            if (phone.isBlank()) {
-                announce("$nameOrNumber er number paoa gelo na Boss!")
-                return@launch
-            }
+        viewModelScope.launch(Dispatchers.IO) {
+            var phone = ""
             runCatching {
-                val callIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val cursor = appContext.contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    arrayOf(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER
+                    ),
+                    null, null, null
+                )
+                cursor?.use { c ->
+                    while (c.moveToNext() && phone.isBlank()) {
+                        val name = c.getString(0) ?: ""
+                        if (name.contains(nameOrNumber, ignoreCase = true)) {
+                            phone = c.getString(1) ?: ""
+                        }
+                    }
                 }
-                appContext.startActivity(callIntent)
-                announce("$nameOrNumber ke call lagacchi Boss!")
-            }.onFailure { safeFriendlyFail() }
+            }
+            if (phone.isBlank()) {
+                phone = nameOrNumber.filter { it.isDigit() || it == '+' }
+            }
+            withContext(Dispatchers.Main) {
+                if (phone.isBlank()) {
+                    announce("$nameOrNumber er number paoa gelo na Boss!")
+                    return@withContext
+                }
+                runCatching {
+                    val hasPerm = appContext.checkSelfPermission(
+                        android.Manifest.permission.CALL_PHONE
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val action = if (hasPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL
+                    val callIntent = Intent(action, Uri.parse("tel:$phone")).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    appContext.startActivity(callIntent)
+                    announce("$nameOrNumber ke call lagacchi Boss!")
+                }.onFailure { safeFriendlyFail() }
+            }
         }
     }
 
