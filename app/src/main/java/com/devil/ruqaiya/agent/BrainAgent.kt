@@ -494,7 +494,7 @@ class BrainAgent(
                     }
                 }
             }
-            parseExpression = {
+            parseExpression = parseExpression@{
                 var x = parseTerm()
                 while (true) {
                     when {
