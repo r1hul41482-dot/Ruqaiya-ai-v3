@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.devil.ruqaiya.voice.VoiceModelDownloader
+import com.devil.ruqaiya.voice.OfflineVoiceExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -172,6 +173,19 @@ fun SettingsScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
                 ) { Text(if (downloading) "Download hocche..." else "Model Download Koro", color = Color.White) }
+                Button(enabled = !downloading, onClick = {
+                    downloading = true
+                    scope.launch {
+                        val msg = withContext(Dispatchers.IO) {
+                            OfflineVoiceExtractor.extractAll(context) { m ->
+                                scope.launch(Dispatchers.Main) { voiceStatus = m }
+                            }
+                        }
+                        voiceStatus = msg; downloading = false
+                    }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669))) {
+                    Text("Model Extract + Test", color = Color.White)
+                }
             }
         }
 
