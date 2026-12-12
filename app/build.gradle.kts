@@ -13,7 +13,7 @@ android {
         applicationId = "com.devil.ruqaiya"
         minSdk = 24
         targetSdk = 34
-        versionCode = 61
+        versionCode = 62
         versionName = "5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -69,6 +69,7 @@ android {
 
 dependencies {
     implementation(files("libs/sherpa-onnx-1.12.20.aar"))
+    implementation("org.apache.commons:commons-compress:1.26.2")
     val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
     implementation(composeBom)
     androidTestImplementation(composeBom)
