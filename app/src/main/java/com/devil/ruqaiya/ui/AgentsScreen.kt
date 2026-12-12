@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.devil.ruqaiya.agent.AgentManager
+import com.devil.ruqaiya.agent.VoiceModelDownloader
 import com.devil.ruqaiya.data.ALL_30_AGENT_NAMES
 import com.devil.ruqaiya.data.AppDataSnapshot
 import com.devil.ruqaiya.service.RuqaiyaAccessibilityService
@@ -169,6 +170,24 @@ private fun AgentWorkspaceCard(
                         onClick = onNavigateChat,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
                     ) { Text("Open Chat & Voice", color = Color.White) }
+                    if (agentId == 2) {
+                        val ctx = LocalContext.current
+                        val scope = rememberCoroutineScope()
+                        var modelStatus by remember {
+                            mutableStateOf(if (VoiceModelDownloader.isReady(ctx)) "Model ready boss" else "Model download kora nai (~140MB)")
+                        }
+                        Text(modelStatus, color = Color(0xFF34D399), fontSize = 12.sp)
+                        Button(
+                            onClick = {
+                                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                    VoiceModelDownloader.downloadAll(ctx) { msg ->
+                                        scope.launch(kotlinx.coroutines.Dispatchers.Main) { modelStatus = msg }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34D399))
+                        ) { Text("Download Bangla+English Voice Model", color = Color(0xFF0B0814), fontWeight = FontWeight.Bold) }
+                    }
                 }
 
                 3 -> {
