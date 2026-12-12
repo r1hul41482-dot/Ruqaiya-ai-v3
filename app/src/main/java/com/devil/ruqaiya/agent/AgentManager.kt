@@ -406,6 +406,18 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
+            // Agent 17D: Screen eyes "screen e ki ache"
+            if (lower.contains("screen e ki") || lower.contains("screen dekho") || lower.contains("ki dekhcho") || lower.contains("screen poro")) {
+                val svc = RuqaiyaAccessibilityService.instance
+                val screenText = svc?.readScreenText().orEmpty()
+                if (screenText.isBlank()) {
+                    replyAndSpeak("Boss screen porte parchi na, Accessibility ON koro!", "screen-eyes")
+                } else {
+                    replyAndSpeak("Boss screen e dekhchi: " + screenText.take(500), "screen-eyes")
+                }
+                return@launch
+            }
+
             // Agent 9: Music "Gan sunao"
             if (lower.contains("gan") || lower.contains("music") || lower.contains("song") || lower.contains("youtube")) {
                 val songQuery = text.replace(
