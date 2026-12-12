@@ -167,7 +167,7 @@ fun HomeScreen(
         // Center big girl portrait + Greeting
         Box(
             modifier = Modifier
-                .size(138.dp)
+                .size(96.dp)
                 .clip(RoundedCornerShape(32.dp))
                 .background(Color(0xFF1F1638))
                 .border(2.dp, Color(0xFFF59E0B).copy(alpha = 0.7f), RoundedCornerShape(32.dp)),
@@ -308,33 +308,34 @@ fun HomeScreen(
             }
         }
 
-        // 7 Quick Actions cards
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        // Quick Actions grid (sajano)
+        Text(
+            text = "Quick Actions",
+            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFBBF24),
             modifier = Modifier.fillMaxWidth()
-        ) {
-            itemsIndexed(quickActions) { idx, item ->
-                val isVisible = (homeUi.quickActionsMask and (1 shl idx)) != 0
-                if (isVisible) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1430)),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                            .clickable { item.third() }
-                    ) {
-                        Text(
-                            text = item.first,
-                            color = Color(0xFFFDE68A),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
+        )
+        quickActions.withIndex()
+            .filter { (homeUi.quickActionsMask and (1 shl it.index)) != 0 }
+            .chunked(2).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowItems.forEach { item ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1430)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f)
+                                .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                .clickable { item.value.third() }
+                        ) {
+                            Text(
+                                text = item.value.first,
+                                color = Color(0xFFFDE68A), fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                            )
+                        }
                     }
+                    if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
             }
-        }
 
         Spacer(modifier = Modifier.height(70.dp))
     }
