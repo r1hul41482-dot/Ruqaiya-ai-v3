@@ -407,8 +407,11 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
             }
 
             // Agent 9: Music "Gan sunao"
-            if (lower.contains("gan") || lower.contains("music") || lower.contains("song")) {
-                openYouTubeSearch(text)
+            if (lower.contains("gan") || lower.contains("music") || lower.contains("song") || lower.contains("youtube")) {
+                val songQuery = text.replace(
+                    Regex("youtube a|youtube e|youtube|gan chalao|gan sunao|gan lagao|chalao|sunao|lagao|play koro|play", RegexOption.IGNORE_CASE), ""
+                ).trim().ifBlank { "lofi song" }
+                openYouTubeSearch(songQuery)
                 replyAndSpeak("YouTube e tomar jonno gan khultasi Boss!", "music-intent")
                 return@launch
             }
