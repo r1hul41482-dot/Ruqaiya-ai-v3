@@ -300,7 +300,11 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
             }
 
             // Agent 17B: WhatsApp direct message "WhatsApp e Khan Baba ke message dao Hii"
-            val waMatch = Regex("whatsapp e (.+?) ke (?:message dao|msg dao|message pathao|bolo) (.+)", RegexOption.IGNORE_CASE).find(text)
+            val waMatch = listOf(
+                Regex("whatsapp e (.+?) ke (?:message |msg )?(?:dao|pathao|koro|bolo) (.+)", RegexOption.IGNORE_CASE),
+                Regex("(.+?) ke whatsapp e (?:message |msg )?(?:dao|pathao|koro|bolo) (.+)", RegexOption.IGNORE_CASE),
+                Regex("whatsapp (?:msg|message) (?:dao|pathao) (.+?) ke (.+)", RegexOption.IGNORE_CASE)
+            ).firstNotNullOfOrNull { it.find(text) }
             if (waMatch != null) {
                 val waName = brainAgent.resolveContactAlias(waMatch.groupValues[1].trim())
                 val waMsg = waMatch.groupValues[2].trim()
@@ -371,10 +375,34 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
             }
 
             // Agent 27: Contact Call "Khan Baba ke call koro"
-            if (lower.contains("call koro") || lower.startsWith("call ")) {
-                val rawTarget = text.replace(Regex("ke call koro|call koro|call", RegexOption.IGNORE_CASE), "").trim()
+            if (lower.contains("call") && (lower.contains("koro") || lower.contains("dao") || lower.contains("lagao") || lower.contains("number") || lower.contains("nambar") || lower.startsWith("call"))) {
+                val digitsOnly = text.filter { it.isDigit() || it == '+' }
+                val rawTarget = if (digitsOnly.count { it.isDigit() } >= 10) digitsOnly
+                    else text.replace(Regex("ke call koro|call koro|call dao|call lagao|ai number a|ai nambar a|number a|nambar a|call", RegexOption.IGNORE_CASE), "").trim()
                 val resolvedName = brainAgent.resolveContactAlias(rawTarget)
                 callContactByName(resolvedName)
+                return@launch
+            }
+
+            // Agent 17C: Open WhatsApp / Contact list check
+            if ((lower.contains("whatsapp") && (lower.contains("kholo") || lower.contains("open"))) && !lower.contains("msg") && !lower.contains("message")) {
+                launchPackageOrFallback("com.whatsapp", "WhatsApp")
+                return@launch
+            }
+            if (lower.contains("contact list") || lower.contains("koyta contact") || lower.contains("contact check")) {
+                var count = 0
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val cursor = appContext.contentResolver.query(
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID),
+                            null, null, null
+                        )
+                        cursor?.use { count = it.count }
+                    }
+                }
+                loadDeviceContacts()
+                replyAndSpeak("Boss tor contact list e $count ta number ache, ami dekhte pari!", "contacts")
                 return@launch
             }
 
