@@ -16,6 +16,9 @@ import kotlin.concurrent.thread
 
 object OfflineVoiceEngine {
     @Volatile private var running = false
+    @Volatile private var cbPartial: (String) -> Unit = {}
+    @Volatile private var cbFinal: (String) -> Unit = {}
+    @Volatile private var cbError: (String) -> Unit = {}
     private var record: AudioRecord? = null
 
     private fun find(dir: File, prefix: String): File? =
@@ -63,6 +66,7 @@ object OfflineVoiceEngine {
         onError: (String) -> Unit
     ): Boolean {
         if (!isReady(context)) return false
+        cbPartial = onPartial; cbFinal = onFinal; cbError = onError
         if (running) return true
         running = true
         thread(name = "ruqaiya-offline-voice") {
@@ -96,10 +100,10 @@ object OfflineVoiceEngine {
                     val best = pickBest(bnText, enText)
                     if (best.isNotBlank() && best != lastPartial) {
                         lastPartial = best
-                        onPartial(best)
+                        cbPartial(best)
                     }
                     if (bn.isEndpoint(bnStream) || en.isEndpoint(enStream)) {
-                        if (best.isNotBlank()) onFinal(best)
+                        if (best.isNotBlank()) cbFinal(best)
                         lastPartial = ""
                         bn.reset(bnStream); en.reset(enStream)
                     }
@@ -109,7 +113,7 @@ object OfflineVoiceEngine {
                 runCatching { bn.release(); en.release() }
             } catch (e: Exception) {
                 running = false
-                onError("Offline model fail boss: ${e.message}")
+                cbError("Offline model fail boss: ${e.message}")
             }
         }
         return true
