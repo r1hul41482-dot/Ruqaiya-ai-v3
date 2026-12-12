@@ -13,12 +13,21 @@ android {
         applicationId = "com.devil.ruqaiya"
         minSdk = 24
         targetSdk = 34
-        versionCode = 50
+        versionCode = 51
         versionName = "5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("ruqaiya.keystore")
+            storePassword = "ruqaiya123"
+            keyAlias = "ruqaiya"
+            keyPassword = "ruqaiya123"
         }
     }
 
@@ -31,6 +40,7 @@ android {
             )
         }
         debug {
+            signingConfig = signingConfigs.getByName("fixed")
             applicationIdSuffix = ""
             isDebuggable = true
         }
