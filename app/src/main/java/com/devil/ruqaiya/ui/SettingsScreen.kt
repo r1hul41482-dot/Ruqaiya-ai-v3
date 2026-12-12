@@ -62,8 +62,30 @@ fun SettingsScreen(
             color = Color.White
         )
 
-        // OWNER CONTROL AT TOP
-        OwnerControlScreen(agentManager = agentManager, snapshot = snapshot)
+        // PROFILE (tap korle Owner form khulbe)
+        var showOwner by remember { mutableStateOf(false) }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF151026)),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Profile · Boss Rubel", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Owner, Ruqaiya, Keys, Data sob ekhane", color = Color(0xFFA7A3B8), fontSize = 11.sp)
+                }
+                OutlinedButton(onClick = { showOwner = !showOwner }) {
+                    Text(if (showOwner) "Bondho Koro" else "Khulo", color = Color(0xFFFBBF24), fontSize = 12.sp)
+                }
+            }
+        }
+        if (showOwner) {
+            OwnerControlScreen(agentManager = agentManager, snapshot = snapshot)
+        }
 
         // Background Services Controls (ONLY enabled by explicit Boss permission)
         Card(
