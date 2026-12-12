@@ -20,6 +20,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import com.devil.ruqaiya.voice.VoiceModelDownloader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -107,6 +116,40 @@ fun SettingsScreen(
                         Text("Accessibility", color = Color(0xFFFBBF24), fontSize = 12.sp)
                     }
                 }
+            }
+        }
+
+        // Voice Model Download (Bangla + English, offline)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF151026)),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Voice Model (Bangla + English)", color = Color(0xFF22D3EE), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Beep chara continuous mic er jonno. Ekbar download, tarpor net lagbe na. ~130MB", color = Color(0xFFA7A3B8), fontSize = 11.sp)
+                var voiceStatus by remember { mutableStateOf(VoiceModelDownloader.status(context)) }
+                var downloading by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                Text(voiceStatus, color = Color.White, fontSize = 12.sp)
+                Button(
+                    enabled = !downloading,
+                    onClick = {
+                        downloading = true
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                VoiceModelDownloader.downloadAll(context) { msg ->
+                                    scope.launch(Dispatchers.Main) { voiceStatus = msg }
+                                }
+                            }
+                            downloading = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
+                ) { Text(if (downloading) "Download hocche..." else "Model Download Koro", color = Color.White) }
             }
         }
 
