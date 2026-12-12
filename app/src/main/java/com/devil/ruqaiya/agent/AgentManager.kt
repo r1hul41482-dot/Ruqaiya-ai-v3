@@ -299,6 +299,55 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
                 }
             }
 
+            // Agent 17B: WhatsApp direct message "WhatsApp e Khan Baba ke message dao Hii"
+            val waMatch = Regex("whatsapp e (.+?) ke (?:message dao|msg dao|message pathao|bolo) (.+)", RegexOption.IGNORE_CASE).find(text)
+            if (waMatch != null) {
+                val waName = brainAgent.resolveContactAlias(waMatch.groupValues[1].trim())
+                val waMsg = waMatch.groupValues[2].trim()
+                var waPhone = ""
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val cursor = appContext.contentResolver.query(
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            arrayOf(
+                                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                                ContactsContract.CommonDataKinds.Phone.NUMBER
+                            ),
+                            null, null, null
+                        )
+                        cursor?.use { c ->
+                            while (c.moveToNext() && waPhone.isBlank()) {
+                                val n = c.getString(0) ?: ""
+                                if (n.contains(waName, ignoreCase = true)) {
+                                    waPhone = c.getString(1) ?: ""
+                                }
+                            }
+                        }
+                    }
+                }
+                var digits = waPhone.filter { it.isDigit() }
+                if (digits.startsWith("0")) digits = digits.drop(1)
+                if (digits.length == 10) digits = "91" + digits
+                if (digits.length < 10) {
+                    announce("$waName er number paoa gelo na Boss!")
+                    return@launch
+                }
+                val svc = RuqaiyaAccessibilityService.instance
+                runCatching {
+                    val waIntent = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://wa.me/" + digits + "?text=" + Uri.encode(waMsg))
+                    ).apply {
+                        setPackage("com.whatsapp")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    appContext.startActivity(waIntent)
+                    svc?.tapWhatsAppSend()
+                    replyAndSpeak("$waName ke WhatsApp message pathacchi Boss!", "accessibility")
+                }.onFailure { safeFriendlyFail() }
+                return@launch
+            }
+
             // Agent 17: Phone Control Accessibility "WhatsApp kholo Khan Baba ke search koro"
             if (lower.contains("whatsapp") && lower.contains("search")) {
                 val cleanedTarget = text

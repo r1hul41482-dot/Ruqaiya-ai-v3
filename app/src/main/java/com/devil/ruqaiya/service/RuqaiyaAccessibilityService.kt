@@ -143,6 +143,23 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
         return true
     }
 
+    fun tapWhatsAppSend(tries: Int = 3) {
+        handler.postDelayed({
+            val root = rootInActiveWindow
+            val sendNode = root?.let {
+                findNodeByIdsOrDesc(it, listOf("com.whatsapp:id/send", "Send"))
+            }
+            if (sendNode != null) {
+                val rect = android.graphics.Rect()
+                sendNode.getBoundsInScreen(rect)
+                showCyanCursor(rect.centerX().toFloat(), rect.centerY().toFloat())
+                sendNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } else if (tries > 1) {
+                tapWhatsAppSend(tries - 1)
+            }
+        }, 1600L)
+    }
+
     private fun findNodeByIdsOrDesc(
         root: AccessibilityNodeInfo,
         targets: List<String>
