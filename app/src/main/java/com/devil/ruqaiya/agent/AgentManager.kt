@@ -405,13 +405,22 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
             // Default Agent 1: Gemini / Groq HTTPS Retrofit Failover
             _isThinking.value = true
             val snap = appSnapshot.value
-            val (reply, modelUsed) = brainAgent.askAiWithFailover(
-                userMessage = text,
-                assistant = snap.assistant,
-                keys = snap.keys,
-                onModelSwitch = { msg -> Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show() }
-            )
+            val result = runCatching {
+                brainAgent.askAiWithFailover(
+                    userMessage = text,
+                    assistant = snap.assistant,
+                    keys = snap.keys,
+                    onModelSwitch = { msg ->
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+            }
             _isThinking.value = false
+            val (reply, modelUsed) = result.getOrElse {
+                "API te somossa Boss, net check kore abar try koro!" to "api-error"
+            }
             replyAndSpeak(reply, modelUsed)
         }
     }
