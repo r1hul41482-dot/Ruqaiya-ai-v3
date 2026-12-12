@@ -5,7 +5,12 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import com.k2fsa.sherpa.onnx.*
+import com.k2fsa.sherpa.onnx.EndpointConfig
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OnlineModelConfig
+import com.k2fsa.sherpa.onnx.OnlineRecognizer
+import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 import kotlin.concurrent.thread
 
@@ -16,10 +21,13 @@ object OfflineVoiceEngine {
     private fun find(dir: File, prefix: String): File? =
         dir.listFiles()?.firstOrNull { it.name.startsWith(prefix) && it.length() > 1000 }
 
-    fun isReady(context: Context): Boolean = listOf("bn","en").all { lang ->
-        val d = File(VoiceModelDownloader.dir(context), lang)
-        find(d,"encoder") != null && find(d,"decoder") != null &&
-        find(d,"joiner") != null && find(d,"tokens") != null
+    fun isReady(context: Context): Boolean {
+        val base = VoiceModelDownloader.dir(context)
+        return listOf("bn", "en").all { lang ->
+            val d = File(base, lang)
+            find(d, "encoder") != null && find(d, "decoder") != null &&
+            find(d, "joiner") != null && File(d, "tokens.txt").exists()
+        }
     }
 
     private fun makeRecognizer(context: Context, lang: String): OnlineRecognizer {
@@ -28,42 +36,47 @@ object OfflineVoiceEngine {
             featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80),
             modelConfig = OnlineModelConfig(
                 transducer = OnlineTransducerModelConfig(
-                    encoder = find(d,"encoder")!!.absolutePath,
-                    decoder = find(d,"decoder")!!.absolutePath,
-                    joiner = find(d,"joiner")!!.absolutePath
+                    encoder = find(d, "encoder")!!.absolutePath,
+                    decoder = find(d, "decoder")!!.absolutePath,
+                    joiner = find(d, "joiner")!!.absolutePath
                 ),
-                tokens = find(d,"tokens")!!.absolutePath,
-                numThreads = 2, debug = false, provider = "cpu"
+                tokens = File(d, "tokens.txt").absolutePath,
+                numThreads = 2,
+                debug = false,
+                provider = "cpu"
             ),
+            endpointConfig = EndpointConfig(),
             enableEndpoint = true,
             decodingMethod = "greedy_search"
         )
         return OnlineRecognizer(null, config)
     }
 
-    private fun best(bn: String, en: String): String {
-        fun score(t: String) = t.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size * 10 + t.length
-        return if (score(bn) >= score(en)) bn.trim() else en.trim()
-    }
-
     @SuppressLint("MissingPermission")
-    fun start(context: Context, onPartial: (String)->Unit, onFinal: (String)->Unit, onError: (String)->Unit): Boolean {
+    fun start(
+        context: Context,
+        onPartial: (String) -> Unit,
+        onFinal: (String) -> Unit,
+        onError: (String) -> Unit
+    ): Boolean {
         if (!isReady(context)) return false
         if (running) return true
         running = true
-        thread(name = "offline-voice") {
+        thread(name = "ruqaiya-offline-voice") {
             try {
-                val bnRec = makeRecognizer(context, "bn")
-                val enRec = makeRecognizer(context, "en")
-                val bnStream = bnRec.createStream()
-                val enStream = enRec.createStream()
-                val minBuf = AudioRecord.getMinBufferSize(16000,
-                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
+                val bn = makeRecognizer(context, "bn")
+                val en = makeRecognizer(context, "en")
+                var bnStream = bn.createStream()
+                var enStream = en.createStream()
+                val minBuf = AudioRecord.getMinBufferSize(
+                    16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+                )
+                val rec = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    maxOf(minBuf, 16000))
+                    maxOf(minBuf, 16000)
+                )
                 record = rec
-                if (rec.state != AudioRecord.STATE_INITIALIZED) error("mic ready na")
                 rec.startRecording()
                 val buf = ShortArray(1600)
                 var lastPartial = ""
@@ -73,30 +86,38 @@ object OfflineVoiceEngine {
                     val samples = FloatArray(n) { buf[it] / 32768f }
                     bnStream.acceptWaveform(samples, 16000)
                     enStream.acceptWaveform(samples, 16000)
-                    while (bnRec.isReady(bnStream)) bnRec.decode(bnStream)
-                    while (enRec.isReady(enStream)) enRec.decode(enStream)
-                    val bnText = bnRec.getResult(bnStream).text
-                    val enText = enRec.getResult(enStream).text
-                    val partial = listOf(bnText, enText).filter { it.isNotBlank() }.joinToString(" | ")
-                    if (partial.isNotBlank() && partial != lastPartial) {
-                        lastPartial = partial; onPartial(partial)
+                    while (bn.isReady(bnStream)) bn.decode(bnStream)
+                    while (en.isReady(enStream)) en.decode(enStream)
+                    val bnText = bn.getResult(bnStream).text.trim()
+                    val enText = en.getResult(enStream).text.trim()
+                    val best = pickBest(bnText, enText)
+                    if (best.isNotBlank() && best != lastPartial) {
+                        lastPartial = best
+                        onPartial(best)
                     }
-                    if (bnRec.isEndpoint(bnStream) || enRec.isEndpoint(enStream)) {
-                        val finalText = best(bnText, enText)
-                        if (finalText.isNotBlank()) onFinal(finalText)
-                        bnRec.reset(bnStream); enRec.reset(enStream)
+                    if (bn.isEndpoint(bnStream) || en.isEndpoint(enStream)) {
+                        if (best.isNotBlank()) onFinal(best)
                         lastPartial = ""
+                        bn.reset(bnStream); en.reset(enStream)
                     }
                 }
                 runCatching { rec.stop(); rec.release() }
-                bnStream.release(); enStream.release()
-                bnRec.release(); enRec.release()
+                runCatching { bnStream.release(); enStream.release() }
+                runCatching { bn.release(); en.release() }
             } catch (e: Exception) {
                 running = false
                 onError("Offline model fail boss: ${e.message}")
             }
         }
         return true
+    }
+
+    private fun pickBest(bn: String, en: String): String {
+        if (bn.isBlank()) return en
+        if (en.isBlank()) return bn
+        val bnWords = bn.split(Regex("\\s+")).size
+        val enWords = en.split(Regex("\\s+")).size
+        return if (bnWords >= enWords) bn else en
     }
 
     fun stop() {
