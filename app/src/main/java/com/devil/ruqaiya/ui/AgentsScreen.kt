@@ -94,27 +94,39 @@ fun AgentsScreen(
             color = Color(0xFFFBBF24)
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ALL_30_AGENT_NAMES) { (id, title) ->
-                val active = selectedAgent == id
-                Text(
-                    text = "$id. $title",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (active) Color(0xFF0B0814) else Color.White,
-                    modifier = Modifier
-                        .background(
-                            if (active) Color(0xFFF59E0B) else Color(0xFF1A1430),
-                            RoundedCornerShape(12.dp)
-                        )
-                        .border(
-                            1.dp,
-                            if (active) Color(0xFFFDE68A) else Color(0xFF33265A),
-                            RoundedCornerShape(12.dp)
-                        )
-                        .clickable { selectedAgent = id }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                )
+        var agentSearch by remember { mutableStateOf("") }
+        OutlinedTextField(
+            value = agentSearch,
+            onValueChange = { agentSearch = it },
+            placeholder = { Text("Agent khujo... jemon voice, memory, website", color = Color(0xFFA7A3B8), fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        )
+        val shownAgents = ALL_30_AGENT_NAMES.filter {
+            agentSearch.isBlank() || it.second.contains(agentSearch, true) || it.first.toString() == agentSearch.trim()
+        }
+        if (shownAgents.isEmpty()) {
+            Text("Boss ei naam e agent nai", color = Color(0xFFFBBF24), fontSize = 13.sp)
+        }
+        shownAgents.chunked(3).forEach { rowAgents ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                rowAgents.forEach { (id, title) ->
+                    val active = selectedAgent == id
+                    Column(
+                        modifier = Modifier.weight(1f)
+                            .background(if (active) Color(0xFFF59E0B) else Color(0xFF1A1430), RoundedCornerShape(14.dp))
+                            .border(1.dp, if (active) Color(0xFFFDE68A) else Color(0xFF33265A), RoundedCornerShape(14.dp))
+                            .clickable { selectedAgent = id }
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                    ) {
+                        Text("#$id", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            color = if (active) Color(0xFF0B0814) else Color(0xFFFBBF24))
+                        Text(title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                            color = if (active) Color(0xFF0B0814) else Color.White)
+                    }
+                }
+                repeat(3 - rowAgents.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
 
