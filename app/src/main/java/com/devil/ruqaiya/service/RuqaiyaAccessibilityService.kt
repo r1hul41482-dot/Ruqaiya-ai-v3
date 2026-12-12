@@ -160,6 +160,35 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
         }, 1600L)
     }
 
+    fun tapFirstYouTubeVideo(tries: Int = 4) {
+        handler.postDelayed({
+            val root = rootInActiveWindow
+            var clicked = false
+            if (root != null && root.packageName?.toString() == "com.google.android.youtube") {
+                val queue = ArrayDeque<AccessibilityNodeInfo>()
+                queue.add(root)
+                while (queue.isNotEmpty() && !clicked) {
+                    val node = queue.removeFirst()
+                    val desc = node.contentDescription?.toString().orEmpty()
+                    val rect = android.graphics.Rect()
+                    node.getBoundsInScreen(rect)
+                    val looksLikeVideo = desc.length > 15 &&
+                        (desc.contains("views", true) || desc.contains("ago", true) || desc.contains("minutes", true))
+                    if (node.isClickable && looksLikeVideo && rect.top > 250) {
+                        showCyanCursor(rect.centerX().toFloat(), rect.centerY().toFloat())
+                        clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        if (!clicked) tapAt(rect.centerX().toFloat(), rect.centerY().toFloat())
+                        clicked = true
+                    }
+                    for (i in 0 until node.childCount) {
+                        node.getChild(i)?.let { queue.add(it) }
+                    }
+                }
+            }
+            if (!clicked && tries > 1) tapFirstYouTubeVideo(tries - 1)
+        }, 2200L)
+    }
+
     private fun findNodeByIdsOrDesc(
         root: AccessibilityNodeInfo,
         targets: List<String>

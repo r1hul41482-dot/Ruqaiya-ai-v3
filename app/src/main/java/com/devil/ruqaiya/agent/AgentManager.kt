@@ -412,6 +412,7 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
                     Regex("youtube a|youtube e|youtube|gan chalao|gan sunao|gan lagao|chalao|sunao|lagao|play koro|play", RegexOption.IGNORE_CASE), ""
                 ).trim().ifBlank { "lofi song" }
                 openYouTubeSearch(songQuery)
+                RuqaiyaAccessibilityService.instance?.tapFirstYouTubeVideo()
                 replyAndSpeak("YouTube e tomar jonno gan khultasi Boss!", "music-intent")
                 return@launch
             }
