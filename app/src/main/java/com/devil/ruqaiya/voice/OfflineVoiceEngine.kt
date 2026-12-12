@@ -19,7 +19,10 @@ object OfflineVoiceEngine {
     private var record: AudioRecord? = null
 
     private fun find(dir: File, prefix: String): File? =
-        dir.listFiles()?.firstOrNull { it.name.startsWith(prefix) && it.length() > 1000 }
+        dir.listFiles()
+            ?.filter { it.name.startsWith(prefix) && it.length() > 1000 }
+            ?.sortedBy { if (it.name.contains("int8")) 0 else 1 }
+            ?.firstOrNull()
 
     fun isReady(context: Context): Boolean {
         val base = VoiceModelDownloader.dir(context)
