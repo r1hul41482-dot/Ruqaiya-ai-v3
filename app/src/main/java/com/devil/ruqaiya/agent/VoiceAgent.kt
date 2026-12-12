@@ -12,6 +12,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.devil.ruqaiya.voice.OfflineVoiceEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
@@ -45,6 +46,7 @@ class VoiceAgent(private val context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var continuousMode = false
     private var mutedForBeep = false
+    private var offlineFailed = false
 
     private val _isListening = MutableStateFlow(false)
     val isListening: StateFlow<Boolean> = _isListening
@@ -129,6 +131,18 @@ class VoiceAgent(private val context: Context) {
         onErrorNotice: ((String) -> Unit)? = null
     ) {
         continuousMode = continuous
+        if (!offlineFailed && OfflineVoiceEngine.isReady(context)) {
+            _isListening.value = true
+            val ok = OfflineVoiceEngine.start(context,
+                onPartial = { t -> _partialText.value = t },
+                onFinal = { t -> _partialText.value = ""; onFinalResult(t) },
+                onError = { msg ->
+                    offlineFailed = true
+                    onErrorNotice?.invoke(msg + " Purano voice e gelam")
+                    startListening(continuous, onFinalResult, onErrorNotice)
+                })
+            if (ok) return
+        }
         mainHandler.post {
             if (!SpeechRecognizer.isRecognitionAvailable(context)) {
                 onErrorNotice?.invoke("SpeechRecognizer ready nai Boss!")
@@ -213,6 +227,7 @@ class VoiceAgent(private val context: Context) {
 
     fun stopListening() {
         continuousMode = false
+        OfflineVoiceEngine.stop()
         mainHandler.post {
             _isListening.value = false
             _partialText.value = ""
