@@ -275,6 +275,35 @@ class AgentManager(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
+            
+            // SCREEN-CONTROL: lekha dekhe click/type/scroll
+            val svc2 = RuqaiyaAccessibilityService.instance
+            val clickMatch = Regex("(.+?)\\s*(?:te|e|a)?\\s*(?:click|tap|chap)\\s*(?:koro|dao|de)?$").find(lower)
+                ?: Regex("(?:click|tap)\\s*(?:koro)?\\s*(.+)$").find(lower)
+            if (lower.contains("click") || lower.contains("chap dao")) {
+                val target = (clickMatch?.groupValues?.get(1) ?: "").trim()
+                if (svc2 == null) { announce("Boss Accessibility ON koro, screen dekhte parchi na"); return@launch }
+                replyAndSpeak(if (target.isNotBlank() && svc2.clickByText(target)) "$target te click korlam Boss!"
+                    else "Boss screen e $target lekha khuje pelam na", "screen-control")
+                return@launch
+            }
+            val typeMatch = Regex("(?:lekho|type koro|likhe dao)\\s+(.+)$").find(text)
+            if (typeMatch != null) {
+                val toType = typeMatch.groupValues[1].trim()
+                replyAndSpeak(if (svc2?.typeText(toType) == true) "Likhe dilam Boss: $toType"
+                    else "Boss lekhar box pelam na, age box e click koro", "screen-control")
+                return@launch
+            }
+            if (lower.contains("niche scroll") || lower.contains("scroll koro") || lower.contains("niche jao")) {
+                svc2?.scrollForward(); replyAndSpeak("Scroll korlam Boss!", "screen-control"); return@launch
+            }
+            if (lower.contains("back jao") || lower == "back") {
+                svc2?.pressBack(); replyAndSpeak("Back gelam Boss!", "screen-control"); return@launch
+            }
+            if (lower.contains("home jao") || lower.contains("home screen")) {
+                svc2?.pressHome(); replyAndSpeak("Home gelam Boss!", "screen-control"); return@launch
+            }
+
             // Agent 7: Reminder "Kal 8 tay mone koray de"
             if (lower.contains("mone koray") || lower.contains("remind")) {
                 db.todoDao().insert(TodoEntity(title = text, kind = "reminder"))

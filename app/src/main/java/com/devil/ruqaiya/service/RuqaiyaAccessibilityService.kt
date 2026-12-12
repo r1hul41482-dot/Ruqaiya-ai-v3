@@ -189,6 +189,34 @@ class RuqaiyaAccessibilityService : AccessibilityService() {
         }, 2200L)
     }
 
+    
+    fun clickByText(target: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val nodes = root.findAccessibilityNodeInfosByText(target)
+        for (n in nodes) {
+            var cur: android.view.accessibility.AccessibilityNodeInfo? = n
+            while (cur != null) {
+                if (cur.isClickable && cur.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true
+                cur = cur.parent
+            }
+            val r = android.graphics.Rect(); n.getBoundsInScreen(r)
+            if (r.width() > 0) { tapAt(r.centerX().toFloat(), r.centerY().toFloat()); return true }
+        }
+        return false
+    }
+
+    fun typeText(text: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val node = findEditableSafeNode(root) ?: return false
+        node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = android.os.Bundle()
+        args.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        return node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    fun pressBack() = performGlobalAction(GLOBAL_ACTION_BACK)
+    fun pressHome() = performGlobalAction(GLOBAL_ACTION_HOME)
+
     fun readScreenText(): String {
         val root = rootInActiveWindow ?: return ""
         val seen = linkedSetOf<String>()

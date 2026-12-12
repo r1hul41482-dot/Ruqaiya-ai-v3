@@ -4,18 +4,22 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.os.BatteryManager
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.devil.ruqaiya.MainActivity
 import com.devil.ruqaiya.RuqaiyaApp
+import com.devil.ruqaiya.agent.AgentManager
 import com.devil.ruqaiya.agent.VoiceAgent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,134 +31,159 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 
 class WakeWordService : Service() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var voiceAgent: VoiceAgent? = null
-    private var wakeLock: PowerManager.WakeLock? = null
-    private val batteryMonitorHandler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var voice: VoiceAgent? = null
+    private var agent: AgentManager? = null
+    private var commandMode = false
+    private var busy = false
+    private var lastWake = 0L
+    private var bubble: TextView? = null
+    private var wm: WindowManager? = null
 
     override fun onCreate() {
         super.onCreate()
-        voiceAgent = VoiceAgent(this)
-        acquirePartialWakeLock()
-        startSilentForeground()
-        startWakeWordRecognition()
-        startBatteryGuardLoop()
+        voice = VoiceAgent(this)
+        agent = runCatching { AgentManager(application) }.getOrNull()
+        startForegroundNotif()
+        showBubble()
+        listenLoop()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "TALK_NOW") startCommandMode()
         return START_STICKY
     }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun acquirePartialWakeLock() {
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Ruqaiya:WakeWordLock").apply {
-            setReferenceCounted(false)
-            runCatching { acquire(60 * 60 * 1000L) }
-        }
-    }
-
-    private fun startSilentForeground() {
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val pi = PendingIntent.getActivity(
-            this,
-            101,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
+    private fun startForegroundNotif() {
+        val pi = PendingIntent.getActivity(this, 101,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notif = NotificationCompat.Builder(this, RuqaiyaApp.CHANNEL_WAKE_SERVICE)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Ruqaiya sunche...")
-            .setContentText("Hey Ruqaiya / Ruqaiya / Hey Boss bolle jege uthbe")
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setSilent(true)
-            .setOngoing(true)
-            .setContentIntent(pi)
-            .build()
-
-        val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        } else {
-            0
-        }
-        ServiceCompat.startForeground(this, FOREGROUND_ID, notif, fgType)
+            .setContentTitle("Ruqaiya sunche Boss")
+            .setContentText("Hey Devil bolo, ba floating mic e chap dao")
+            .setPriority(NotificationCompat.PRIORITY_LOW).setSilent(true)
+            .setOngoing(true).setContentIntent(pi).build()
+        val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+        ServiceCompat.startForeground(this, 4023, notif, type)
     }
 
-    private fun startWakeWordRecognition() {
-        voiceAgent?.startListening(
-            continuous = true,
-            onFinalResult = { heard ->
-                val lower = heard.lowercase()
-                val triggered = lower.contains("hey ruqaiya") ||
-                    lower.contains("ruqaiya") ||
-                    lower.contains("hey boss")
-                if (triggered) {
-                    voiceAgent?.playWakeDing()
-                    voiceAgent?.speak("Haan Boss, bolo?")
-                    val wakeIntent = Intent(this, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        putExtra("WAKE_TRIGGERED", true)
-                        putExtra("WAKE_COMMAND", heard)
-                    }
-                    runCatching { startActivity(wakeIntent) }
-                    serviceScope.launch {
-                        _wakeEvents.emit(heard)
-                    }
-                }
-            }
-        )
+    private fun isWake(t: String): Boolean {
+        val l = t.lowercase()
+        return listOf("devil","debhil","debil","hey boss","ruqaiya","rukaiya").any { l.contains(it) }
     }
 
-    private fun startBatteryGuardLoop() {
-        serviceScope.launch(Dispatchers.IO) {
-            while (true) {
-                delay(30_000L)
-                val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-                val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100
-                val statusIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val plugged = statusIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-                if (level in 1..19 && plugged == 0) {
-                    _batteryAutoOffEvents.emit(Unit)
-                    stopSelf()
-                    break
-                }
+    private fun listenLoop() {
+        voice?.startListening(continuous = true,
+            onFinalResult = { heard -> onHeard(heard) },
+            onPartial = { part ->
+                if (!commandMode && !busy && isWake(part)) onHeard(part)
+            })
+    }
+
+    private fun onHeard(heard: String) {
+        if (busy) return
+        val lower = heard.lowercase().trim()
+        if (!commandMode) {
+            if (!isWake(lower)) return
+            if (System.currentTimeMillis() - lastWake < 3000) return
+            lastWake = System.currentTimeMillis()
+            val rest = lower.replace(Regex("hey devil|devil|hey boss|ruqaiya"), "").trim()
+            if (rest.length > 3) runCommand(rest) else startCommandMode()
+            return
+        }
+        if (lower.contains("stop") || lower.contains("bondho") || lower.contains("chup")) {
+            commandMode = false; setBubble("🎤")
+            voice?.speak("Thik ache Boss, dakle abar ashbo")
+            return
+        }
+        runCommand(heard)
+    }
+
+    private fun startCommandMode() {
+        commandMode = true; setBubble("🔴")
+        voice?.playWakeDing()
+        voice?.speak("Haan Boss, bolo?")
+        scope.launch { delay(20000); if (commandMode && !busy) { commandMode = false; setBubble("🎤") } }
+    }
+
+    private fun runCommand(cmd: String) {
+        busy = true; commandMode = true; setBubble("⏳")
+        voice?.stopListening()
+        Toast.makeText(this, "Boss: $cmd", Toast.LENGTH_SHORT).show()
+        val a = agent
+        if (a == null) { voice?.speak("Boss brain ready na"); resume(); return }
+        a.sendChatOrCommand(cmd)
+        scope.launch {
+            delay(2500)
+            var waited = 0
+            while ((a.isThinking.value || a.voiceAgent.isSpeaking.value) && waited < 40000) {
+                delay(500); waited += 500
+            }
+            delay(600)
+            resume()
+        }
+    }
+
+    private fun resume() {
+        busy = false; setBubble("🔴")
+        listenLoop()
+        scope.launch { delay(25000); if (!busy) { commandMode = false; setBubble("🎤") } }
+    }
+
+    private fun setBubble(t: String) { bubble?.text = t }
+
+    private fun showBubble() {
+        if (!Settings.canDrawOverlays(this)) return
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val tv = TextView(this).apply {
+            text = "🎤"; textSize = 26f; gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                colors = intArrayOf(0xFF8B5CF6.toInt(), 0xFFF59E0B.toInt())
+                gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = 90f
             }
         }
+        val type = if (Build.VERSION.SDK_INT >= 26)
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+        val lp = WindowManager.LayoutParams(150, 150, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.END; x = 20; y = 420
+        }
+        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
+        tv.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; moved = false; true }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (e.rawX - downX).toInt(); val dy = (e.rawY - downY).toInt()
+                    if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 24) moved = true
+                    lp.x = startX - dx; lp.y = startY + dy
+                    runCatching { wm?.updateViewLayout(tv, lp) }; true
+                }
+                MotionEvent.ACTION_UP -> { if (!moved) startCommandMode(); true }
+                else -> false
+            }
+        }
+        bubble = tv
+        runCatching { wm?.addView(tv, lp) }
     }
 
     override fun onDestroy() {
-        batteryMonitorHandler.removeCallbacksAndMessages(null)
-        voiceAgent?.release()
-        runCatching {
-            if (wakeLock?.isHeld == true) wakeLock?.release()
-        }
-        serviceScope.cancel()
-        super.onDestroy()
+        bubble?.let { runCatching { wm?.removeView(it) } }
+        voice?.release(); scope.cancel(); super.onDestroy()
     }
 
     companion object {
-        private const val FOREGROUND_ID = 4023
         private val _wakeEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
         val wakeEvents: SharedFlow<String> = _wakeEvents
-
         private val _batteryAutoOffEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
         val batteryAutoOffEvents: SharedFlow<Unit> = _batteryAutoOffEvents
-
         fun start(context: Context) {
-            val intent = Intent(context, WakeWordService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            val i = Intent(context, WakeWordService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
         }
-
-        fun stop(context: Context) {
-            context.stopService(Intent(context, WakeWordService::class.java))
-        }
+        fun stop(context: Context) { context.stopService(Intent(context, WakeWordService::class.java)) }
     }
 }

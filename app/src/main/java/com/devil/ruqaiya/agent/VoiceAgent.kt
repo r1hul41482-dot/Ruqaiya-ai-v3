@@ -128,18 +128,19 @@ class VoiceAgent(private val context: Context) {
     fun startListening(
         continuous: Boolean = true,
         onFinalResult: (String) -> Unit,
-        onErrorNotice: ((String) -> Unit)? = null
+        onErrorNotice: ((String) -> Unit)? = null,
+        onPartial: ((String) -> Unit)? = null
     ) {
         continuousMode = continuous
         if (!offlineFailed && OfflineVoiceEngine.isReady(context)) {
             _isListening.value = true
             val ok = OfflineVoiceEngine.start(context,
-                onPartial = { t -> _partialText.value = t },
+                onPartial = { t -> _partialText.value = t; onPartial?.invoke(t) },
                 onFinal = { t -> _partialText.value = ""; onFinalResult(t) },
                 onError = { msg ->
                     offlineFailed = true
                     onErrorNotice?.invoke(msg + " Purano voice e gelam")
-                    startListening(continuous, onFinalResult, onErrorNotice)
+                    startListening(continuous, onFinalResult, onErrorNotice, onPartial)
                 })
             if (ok) return
         }
@@ -173,7 +174,7 @@ class VoiceAgent(private val context: Context) {
                     if (continuousMode) {
                         mainHandler.postDelayed({
                             if (continuousMode) {
-                                startListening(true, onFinalResult, onErrorNotice)
+                                startListening(true, onFinalResult, onErrorNotice, onPartial)
                             }
                         }, 600L)
                     }
@@ -190,7 +191,7 @@ class VoiceAgent(private val context: Context) {
                     if (continuousMode) {
                         mainHandler.postDelayed({
                             if (continuousMode) {
-                                startListening(true, onFinalResult, onErrorNotice)
+                                startListening(true, onFinalResult, onErrorNotice, onPartial)
                             }
                         }, 600L)
                     } else {
@@ -205,6 +206,7 @@ class VoiceAgent(private val context: Context) {
                         .orEmpty()
                     if (text.isNotBlank()) {
                         _partialText.value = text
+                        onPartial?.invoke(text)
                     }
                 }
 
@@ -216,7 +218,7 @@ class VoiceAgent(private val context: Context) {
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                 )
-                val langCode = if (currentLanguage == "English") "en-IN" else "bn-BD"
+                val langCode = "en-IN"
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, langCode)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)

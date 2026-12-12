@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devil.ruqaiya.agent.AgentManager
+import com.devil.ruqaiya.service.WakeWordService
 import com.devil.ruqaiya.data.AppDataSnapshot
 import com.devil.ruqaiya.ui.AgentsScreen
 import com.devil.ruqaiya.ui.ChatScreen
@@ -91,6 +92,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleWakeIntent(intent)
+        if (android.provider.Settings.canDrawOverlays(this)) {
+            runCatching { WakeWordService.start(this) }
+        } else {
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:$packageName")))
+            }
+        }
 
         setContent {
             MaterialTheme(colorScheme = RuqaiyaDarkColors) {
