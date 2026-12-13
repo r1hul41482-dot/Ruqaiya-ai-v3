@@ -167,10 +167,10 @@ fun HomeScreen(
         // Center big girl portrait + Greeting
         Box(
             modifier = Modifier
-                .size(96.dp)
+                .size(140.dp)
                 .clip(RoundedCornerShape(32.dp))
                 .background(Color(0xFF1F1638))
-                .border(2.dp, Color(0xFFF59E0B).copy(alpha = 0.7f), RoundedCornerShape(32.dp)),
+                .border(2.dp, Color(0xFFA855F7).copy(alpha = 0.9f), RoundedCornerShape(32.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (snapshot.assistant.photoUri.isNotBlank()) {
@@ -206,7 +206,7 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .scale(pulseScale)
-                .size(110.dp)
+                .size(150.dp)
                 .clip(CircleShape)
                 .background(Brush.radialGradient(orbPalette))
                 .border(
@@ -222,7 +222,7 @@ fun HomeScreen(
                     imageVector = Icons.Default.Mic,
                     contentDescription = "Tap to Talk",
                     tint = Color.White,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(52.dp)
                 )
                 Text(
                     text = when {
@@ -230,7 +230,7 @@ fun HomeScreen(
                         isSpeaking -> "Speaking..."
                         else -> "Tap to Talk"
                     },
-                    fontSize = 11.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
