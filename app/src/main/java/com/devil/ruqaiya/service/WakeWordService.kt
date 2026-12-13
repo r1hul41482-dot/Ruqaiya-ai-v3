@@ -132,23 +132,32 @@ class WakeWordService : Service() {
         scope.launch { delay(25000); if (!busy) { commandMode = false; setBubble("🎤") } }
     }
 
-    private fun setBubble(t: String) { bubble?.text = t }
+    private fun bubbleBg(ring: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        colors = intArrayOf(0xFF1A0B14.toInt(), 0xFF000000.toInt())
+        gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = 90f
+        setStroke(6, ring)
+    }
+    private fun setBubble(t: String) {
+        bubble?.text = if (t == "⏳") "⏳" else "🎤"
+        bubble?.background = bubbleBg(when (t) {
+            "🔴" -> 0xFFFF1744.toInt()
+            "⏳" -> 0xFF22D3EE.toInt()
+            else -> 0xFF7C3AED.toInt()
+        })
+    }
 
     private fun showBubble() {
         if (!Settings.canDrawOverlays(this)) return
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val tv = TextView(this).apply {
-            text = "🎤"; textSize = 26f; gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                colors = intArrayOf(0xFF8B5CF6.toInt(), 0xFFF59E0B.toInt())
-                gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = 90f
-            }
+            text = "🎤"; textSize = 30f; gravity = Gravity.CENTER
+            background = bubbleBg(0xFF7C3AED.toInt())
         }
         val type = if (Build.VERSION.SDK_INT >= 26)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
-        val lp = WindowManager.LayoutParams(150, 150, type,
+        val lp = WindowManager.LayoutParams(180, 180, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.END; x = 20; y = 420
         }

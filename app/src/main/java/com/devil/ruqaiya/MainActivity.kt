@@ -247,20 +247,19 @@ private fun RuqaiyaRoot(agentManager: AgentManager) {
                 // Google 4-color Mic ring
                 Box(
                     modifier = Modifier
-                        .size(92.dp)
+                        .size(190.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.sweepGradient(
                                 listOf(
-                                    Color(0xFF4285F4),
-                                    Color(0xFFEA4335),
-                                    Color(0xFFFBBC05),
-                                    Color(0xFF34A853),
-                                    Color(0xFF4285F4)
+                                    Color(0xFF22D3EE),
+                                    Color(0xFF2563EB),
+                                    Color(0xFFA855F7),
+                                    Color(0xFF22D3EE)
                                 )
                             )
                         )
-                        .padding(5.dp)
+                        .padding(8.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF0B0814))
                         .clickable {
@@ -275,18 +274,27 @@ private fun RuqaiyaRoot(agentManager: AgentManager) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Mic, contentDescription = "Mic", tint = Color.White, modifier = Modifier.size(36.dp))
+                    Icon(Icons.Default.Mic, contentDescription = "Mic", tint = Color.White, modifier = Modifier.size(72.dp))
                 }
                 Text(
                     text = partial.ifBlank { "Bangla / Hinglish / English e bolo Boss..." },
                     color = Color(0xFFC4B5FD),
                     fontSize = 13.sp
                 )
-                OutlinedButton(onClick = {
-                    agentManager.voiceAgent.stopListening()
-                    showMicSheet = false
-                }) {
-                    Text("Close", color = Color(0xFFFBBF24))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = { agentManager.voiceAgent.stopListening() }) {
+                        Text("Mute", color = Color.White)
+                    }
+                    Button(
+                        onClick = {
+                            agentManager.voiceAgent.stopListening()
+                            showMicSheet = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                    ) { Text("End", color = Color.White) }
+                    OutlinedButton(onClick = { showMicSheet = false }) {
+                        Text("Minimize", color = Color.White)
+                    }
                 }
             }
         }
