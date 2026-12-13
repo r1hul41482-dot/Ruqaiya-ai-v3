@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handleWakeIntent(intent)
         if (android.provider.Settings.canDrawOverlays(this)) {
-            runCatching { WakeWordService.start(this) }
+            // Boss Settings theke ON korlei chalu hobe, jor kore na
         } else {
             runCatching {
                 startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

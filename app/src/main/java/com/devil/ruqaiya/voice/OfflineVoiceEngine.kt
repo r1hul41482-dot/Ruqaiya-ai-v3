@@ -24,7 +24,7 @@ object OfflineVoiceEngine {
     private fun find(dir: File, prefix: String): File? =
         dir.listFiles()
             ?.filter { it.name.startsWith(prefix) && it.length() > 1000 }
-            ?.sortedBy { if (it.name.contains("int8")) 0 else 1 }
+            ?.sortedByDescending { it.length() }
             ?.firstOrNull()
 
     fun isReady(context: Context): Boolean {
