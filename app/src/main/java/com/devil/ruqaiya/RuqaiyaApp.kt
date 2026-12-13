@@ -8,6 +8,14 @@ import android.os.Build
 class RuqaiyaApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching {
+                val f = java.io.File(getExternalFilesDir(null), "crash.txt")
+                f.writeText("CRASH " + java.util.Date() + "\n" + android.util.Log.getStackTraceString(e))
+            }
+            prev?.uncaughtException(t, e)
+        }
         createNotificationChannels()
     }
 

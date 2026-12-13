@@ -44,9 +44,9 @@ class WakeWordService : Service() {
         super.onCreate()
         voice = VoiceAgent(this)
         agent = runCatching { AgentManager(application) }.getOrNull()
-        startForegroundNotif()
-        showBubble()
-        listenLoop()
+        runCatching { startForegroundNotif() }
+        runCatching { showBubble() }
+        runCatching { listenLoop() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -190,8 +190,10 @@ class WakeWordService : Service() {
         private val _batteryAutoOffEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
         val batteryAutoOffEvents: SharedFlow<Unit> = _batteryAutoOffEvents
         fun start(context: Context) {
-            val i = Intent(context, WakeWordService::class.java)
-            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+            runCatching {
+                val i = Intent(context, WakeWordService::class.java)
+                if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+            }
         }
         fun stop(context: Context) { context.stopService(Intent(context, WakeWordService::class.java)) }
     }
